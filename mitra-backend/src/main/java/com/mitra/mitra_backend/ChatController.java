@@ -9,111 +9,104 @@ import java.util.*;
 
 public class ChatController {
 
-private String lastMessage="";
+private final OllamaService ai;
+
+private List<String> memory =
+new ArrayList<>();
+
+public ChatController(
+OllamaService ai
+){
+
+this.ai =
+ai;
+
+}
 
 @PostMapping("/chat")
 
 public Map<String,String> chat(
-@RequestBody Map<String,String> req
+
+@RequestBody
+Map<String,String>
+req
+
 ){
 
-String message=
-req.getOrDefault(
+String message =
+
+req
+.getOrDefault(
 "message",
 ""
-).toLowerCase().trim();
+)
+.trim();
 
 System.out.println(
 "MESSAGE RECEIVED: "
-+ message
++
+message
 );
 
-String reply;
+// save memory
 
-if(message.isBlank()){
+if(
+!message.isBlank()
+){
 
-reply=
-"Cheppu vinthunna.";
+memory.add(
+message
+);
+
+if(
+memory.size()>10
+){
+
+memory.remove(
+0
+);
 
 }
 
-else if(
-message.contains("hi")
-||
-message.contains("hello")
-){
-
-reply=
-"Namaskaram. Nenu Mitra. Ela unnav?";
-
 }
 
-else if(
-message.contains("ela unnav")
+// memory command
+
+if(
+
+message
+.toLowerCase()
+.contains(
+"remember"
+)
+
 ){
 
-reply=
-"Nenu bagunnanu. Nee day ela undi?";
-
-}
-
-else if(
-message.contains("help")
-){
-
-reply=
-"Cheppu. Nenu try chestanu.";
-
-}
-
-else if(
-message.contains("time")
-){
-
-reply=
-"Phone lo time chusthe instant ga vastadi 😭";
-
-}
-
-else if(
-message.contains("food")
-){
-
-reply=
-"Water kuda tagu. Adi kuda important.";
-
-}
-
-else if(
-message.contains("remember")
-){
-
-reply=
-"Last nuvvu cheppindi: "
+return
+Map.of(
+"reply",
+"Naku gurthundi: "
 +
-lastMessage;
+String.join(
+", ",
+memory
+)
+);
 
 }
 
-else{
+// AI answer
 
-reply=
-"Ardham kaaledu. Inkonchem simple ga cheppu.";
+String reply =
+ai.ask(
+message
+);
 
-}
-
-lastMessage=
-message;
-
-Map<String,String> res=
-new HashMap<>();
-
-res.put(
+return
+Map.of(
 "reply",
 reply
 );
-
-return res;
 
 }
 

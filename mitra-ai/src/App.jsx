@@ -1,59 +1,59 @@
-import {
-useState,
-useRef,
-useEffect
-}
-from "react";
+import { useState, useRef, useEffect } from "react";
 
-export default function App(){
+export default function App() {
 
-const [reply,setReply]=
-useState("");
+const [messages, setMessages] =
+useState([]);
 
-const [status,setStatus]=
-useState("Listening...");
+const [status, setStatus] =
+useState(
+"Say Hi Mitra"
+);
 
-const recognitionRef=
+const recognitionRef =
 useRef(null);
 
-function speak(text){
+const activeRef =
+useRef(false);
 
-window.speechSynthesis.cancel();
+function speak(text) {
+  window.speechSynthesis.cancel();
 
-const clean=
-text.replace(
-/[\u{1F300}-\u{1FAFF}]/gu,
-""
-);
+  const cleanText = text
+    .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
+    .replace(/\*/g, "")
+    .trim();
 
-const speech=
-new SpeechSynthesisUtterance(
-clean
-);
+  const speech = new SpeechSynthesisUtterance(cleanText);
 
-speech.lang="te-IN";
+  // try Telugu voice first
+  const voices = window.speechSynthesis.getVoices();
 
-speech.rate=0.9;
+  const teluguVoice =
+    voices.find(v => v.lang.includes("te")) ||
+    voices.find(v => v.lang.includes("hi")) ||
+    voices.find(v => v.lang.includes("en"));
 
-speech.pitch=1;
+  speech.voice = teluguVoice;
+  speech.lang = teluguVoice?.lang || "en-IN";
 
-window.speechSynthesis.speak(
-speech
-);
+  speech.rate = 0.95;
 
+  window.speechSynthesis.speak(speech);
 }
 
-async function brain(text){
+async function brain(text) {
 
 setStatus(
 "Thinking..."
 );
 
-const res=
+const res =
 await fetch(
 "http://localhost:8080/chat",
 {
-method:"POST",
+method:
+"POST",
 
 headers:{
 "Content-Type":
@@ -62,15 +62,52 @@ headers:{
 
 body:
 JSON.stringify({
-message:text
+message:
+text
 })
 }
 );
 
-const data=
+const data =
 await res.json();
 
 return data.reply;
+
+}
+
+function isWakeWord(text){
+
+return(
+
+text.includes(
+"hi mitra"
+)
+
+||
+
+text.includes(
+"hey mitra"
+)
+
+||
+
+text.includes(
+"hai mitra"
+)
+
+||
+
+text.includes(
+"hello mitra"
+)
+
+||
+
+text.includes(
+"mitra"
+)
+
+);
 
 }
 
@@ -81,12 +118,14 @@ recognitionRef.current
 )
 return;
 
-const SR=
+const SR =
 window.SpeechRecognition
 ||
 window.webkitSpeechRecognition;
 
-if(!SR){
+if(
+!SR
+){
 
 alert(
 "Speech unsupported"
@@ -96,59 +135,109 @@ return;
 
 }
 
-const recognition=
+const recognition =
 new SR();
 
-recognitionRef.current=
+recognitionRef.current =
 recognition;
 
-recognition.lang=
+recognition.lang =
 "en-IN";
 
-recognition.continuous=
+recognition.continuous =
 true;
 
-recognition.interimResults=
+recognition.interimResults =
 false;
 
-recognition.maxAlternatives=
+recognition.maxAlternatives =
 1;
 
-recognition.onstart=
+recognition.onstart =
 ()=>{
+
 setStatus(
-"Listening..."
+"Waiting..."
 );
+
 };
 
-recognition.onresult=
-async(
+recognition.onresult =
+async (
 event
 )=>{
 
-const latest=
+const latest =
 event.results.length-1;
 
-const text=
+const heard =
 event.results[
 latest
 ][0]
-.transcript;
+.transcript
+.toLowerCase();
 
 console.log(
 "heard:",
-text
+heard
 );
+
+// wake
+
+if(
+!activeRef.current
+){
+
+if(
+isWakeWord(
+heard
+)
+){
+
+activeRef.current =
+true;
+
+setStatus(
+"Listening..."
+);
+
+speak(
+"Cheppu"
+);
+
+}
+
+return;
+
+}
 
 try{
 
-const response=
+const response =
 await brain(
-text
+heard
 );
 
-setReply(
+setMessages(
+prev=>
+[
+...prev,
+
+{
+sender:
+"You",
+text:
+heard
+},
+
+{
+sender:
+"Mitra",
+text:
 response
+}
+
+]
 );
 
 setStatus(
@@ -160,11 +249,7 @@ response
 );
 
 }
-catch(e){
-
-console.log(
-e
-);
+catch{
 
 setStatus(
 "Error"
@@ -172,19 +257,36 @@ setStatus(
 
 }
 
+setTimeout(
+()=>{
+
+activeRef.current =
+false;
+
+setStatus(
+"Say Hi Mitra"
+);
+
+},
+1000
+
+);
+
 };
 
-recognition.onerror=
+recognition.onerror =
 ()=>{
+
 setStatus(
 "Mic Error"
 );
+
 };
 
-recognition.onend=
+recognition.onend =
 ()=>{
 
-recognitionRef.current=
+recognitionRef.current =
 null;
 
 setTimeout(
@@ -198,43 +300,30 @@ recognition.start();
 
 }
 
-useEffect(()=>{
+useEffect(
+()=>{
 
 startListening();
 
-return ()=>{
-
-window
-.speechSynthesis
-.cancel();
-
-};
-
-},[]);
+},
+[]
+);
 
 return(
 
 <div
 style={{
-height:"100vh",
+height:
+"100vh",
+
 background:
 "linear-gradient(135deg,#6a11cb,#2575fc)",
 
-display:"flex",
+color:
+"white",
 
-flexDirection:
-"column",
-
-justifyContent:
-"center",
-
-alignItems:
-"center",
-
-color:"white",
-
-fontFamily:
-"sans-serif"
+padding:
+40
 }}
 >
 
@@ -246,20 +335,49 @@ fontFamily:
 
 <p>
 
-Status:
 {status}
 
 </p>
 
+<div>
+
+{
+
+messages.map(
+(
+m,
+i
+)=>(
+
 <div
+key={i}
 style={{
-marginTop:30,
-fontSize:24,
-padding:20
+marginBottom:
+15
 }}
 >
 
-{reply}
+<b>
+
+{
+m.sender
+}
+
+:</b>
+
+{" "}
+
+{
+m.text
+}
+
+</div>
+
+)
+
+)
+
+}
 
 </div>
 
